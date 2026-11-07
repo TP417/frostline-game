@@ -1,0 +1,104 @@
+<div id="app">
+  <div id="stage" aria-label="Game view"></div>
+
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-coins"><span class="coin-ico" aria-hidden="true"></span><span id="hud-coins" class="mono">0</span></div>
+        <div id="hud-powers" class="powers" aria-live="polite"></div>
+      </div>
+      <div class="hud-dist">
+        <div class="dist"><span id="hud-dist">0</span><small>m</small></div>
+        <div class="hud-sub mono"><span id="hud-time">0:00.00</span><span class="sep">·</span><span id="hud-score">0</span></div>
+        <div id="hud-pop" class="pop"></div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-retry" class="icon-btn" aria-label="Restart run">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.6 4.7l1.9.6A5 5 0 1 0 12 7v3L7.5 6 12 2z"/></svg>
+        </button>
+        <button id="btn-pause" class="icon-btn" aria-label="Pause">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="track" aria-hidden="true">
+      <div class="track-flag"><i></i></div>
+      <div class="track-bar">
+        <div id="track-fill" class="track-fill"></div>
+        <div class="track-gem" style="--p:.25"></div><div class="track-gem" style="--p:.5"></div><div class="track-gem" style="--p:.75"></div>
+        <div id="track-best" class="track-best" hidden><span>BEST</span></div>
+        <div id="track-dot" class="track-dot"></div>
+      </div>
+      <div id="track-pct" class="track-pct mono">0%</div>
+    </div>
+    <div id="hud-trick" class="trick"></div>
+    <div id="hud-combo" class="combo"></div>
+    <div class="hud-bottom">
+      <div class="speedo">
+        <svg class="speedo-arc" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="arc-bg" cx="60" cy="60" r="54"/>
+          <circle id="speed-arc" class="arc-val" cx="60" cy="60" r="54"/>
+        </svg>
+        <button id="btn-boost" class="boost-btn" aria-label="Boost (hold)">
+          <span class="boost-ring" id="boost-ring"></span>
+          <span class="boost-label">BOOST</span>
+        </button>
+        <div class="speedo-read"><span id="hud-speed" class="mono">0</span><span class="unit">km/h</span></div>
+      </div>
+    </div>
+    <div id="hud-help" class="help" hidden>
+      <span><b>Drag</b> to carve</span><span><b>Tap</b> to jump</span><span><b>Flick</b> in the air for tricks</span>
+    </div>
+  </div>
+
+  <div id="countdown" class="countdown" hidden></div>
+
+  <section id="menu" class="screen menu" hidden>
+    <header class="menu-head">
+      <div class="brand">
+        <h1>Frostline</h1>
+        <p class="sub">Downhill. Neon. No ads.</p>
+      </div>
+      <div class="bank"><span class="coin-ico" aria-hidden="true"></span><span id="bank" class="mono">0</span></div>
+    </header>
+    <div class="menu-label first">Rider</div>
+    <div id="rider-list" class="rider-list" role="list"></div>
+    <div class="menu-label">Choose your mountain</div>
+    <div id="mountain-list" class="mountain-list" role="list"></div>
+    <footer class="menu-foot">
+      <button id="btn-sound" class="chip" aria-pressed="true">Sound on</button>
+      <span class="hint">Drag to carve · Tap to jump · Flick in the air for tricks</span>
+    </footer>
+  </section>
+
+  <section id="pause" class="screen dim" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="btn primary">Resume</button>
+      <button id="btn-restart" class="btn">Restart run</button>
+      <button id="btn-quit" class="btn ghost">Mountains</button>
+    </div>
+  </section>
+
+  <section id="results" class="screen dim" hidden>
+    <div class="panel results">
+      <div id="res-medal" class="medal"></div>
+      <h2 id="res-title">Finished</h2>
+      <div id="res-mountain" class="res-mountain"></div>
+      <dl class="stats">
+        <div><dt>Time</dt><dd id="res-time" class="mono">0:00.00</dd></div>
+        <div><dt>Coins</dt><dd id="res-coins" class="mono">0</dd></div>
+        <div><dt>Score</dt><dd id="res-score" class="mono">0</dd></div>
+        <div><dt>Best trick</dt><dd id="res-trick">–</dd></div>
+      </dl>
+      <div id="res-medals" class="medal-times mono"></div>
+      <div class="row">
+        <button id="btn-again" class="btn primary">Ride again</button>
+        <button id="btn-next" class="btn">Next mountain</button>
+      </div>
+      <button id="btn-menu" class="btn ghost">Mountains</button>
+    </div>
+  </section>
+
+  <div id="loading" class="loading" hidden><span>Building mountain…</span></div>
+</div>
