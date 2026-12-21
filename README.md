@@ -22,3 +22,8 @@ Tests: `node tests/physics.mjs` (headless physics) and `node tests/shoot.mjs` (s
 needs Playwright + Chromium).
 
 Built with three.js (r159). All geometry, textures and sound are generated in code.
+
+## License
+
+[MIT](LICENSE): free to play, fork, remix and redistribute. The fonts in `promo/fonts/` are
+under the SIL Open Font License (see the OFL files next to them).
