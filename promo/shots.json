@@ -1,0 +1,15 @@
+[
+  { "name": "hook-powder", "mountain": "powder", "rider": "pip", "ff": 22.4, "warm": 1.0, "dur": 4.0 },
+  { "name": "carve-glacier", "mountain": "glacier", "rider": "pip", "ff": 23.0, "warm": 1.0, "dur": 3.5 },
+  { "name": "send-aurora", "mountain": "aurora", "rider": "puff", "ff": 51.3, "warm": 1.0, "dur": 5.5 },
+  { "name": "boost-neon", "mountain": "neon", "rider": "bolt", "ff": 21.0, "warm": 1.0, "dur": 4.0, "boost": [0.2, 4.0] },
+  { "name": "world-ember", "mountain": "ember", "rider": "pip", "ff": 42.5, "warm": 1.0, "dur": 3.0 },
+  { "name": "world-lunar", "mountain": "lunar", "rider": "bolt", "ff": 59.0, "warm": 1.0, "dur": 2.5 },
+  { "name": "world-glacier-tunnel", "mountain": "glacier", "rider": "puff", "ff": 54.0, "warm": 1.0, "dur": 2.0 },
+  { "name": "world-neon-tunnel", "mountain": "neon", "rider": "bolt", "ff": 69.5, "warm": 1.0, "dur": 2.0 },
+  { "name": "ads-powder", "mountain": "powder", "rider": "pip", "ff": 37.0, "warm": 1.0, "dur": 3.0 },
+  { "name": "finish-powder", "mountain": "powder", "rider": "pip", "ff": 33.8, "warm": 1.0, "dur": 4.8, "holdBoost": true },
+  { "name": "lunar-float", "mountain": "lunar", "rider": "puff", "ff": 89.0, "warm": 1.0, "dur": 5.8, "style": "spin" },
+  { "name": "endcard-aurora", "mountain": "aurora", "rider": "pip", "ff": 39.0, "warm": 1.0, "dur": 3.0, "hud": false },
+  { "name": "menu", "menu": true, "warm": 1.5, "dur": 3.0, "scroll": [0.3, 2.6, 0, 2400] }
+]
