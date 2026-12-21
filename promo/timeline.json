@@ -1,0 +1,136 @@
+{
+  "fps": 30,
+  "duration": 20,
+  "bpm": 120,
+  "segments": [
+    {
+      "id": "hook",
+      "clip": "hook-powder",
+      "t0": 0.0,
+      "t1": 2.5,
+      "rec": 1.05
+    },
+    {
+      "id": "carve",
+      "clip": "carve-glacier",
+      "t0": 2.5,
+      "t1": 4.0,
+      "rec": 1.0
+    },
+    {
+      "id": "send",
+      "clip": "send-aurora",
+      "t0": 4.0,
+      "t1": 6.0,
+      "rec": 1.0
+    },
+    {
+      "id": "boost",
+      "clip": "boost-neon",
+      "t0": 6.0,
+      "t1": 7.5,
+      "rec": 1.9
+    },
+    {
+      "id": "w-ember",
+      "clip": "world-ember",
+      "t0": 7.5,
+      "t1": 8.0,
+      "rec": 0.3,
+      "name": "Ember Crest"
+    },
+    {
+      "id": "w-lunar",
+      "clip": "lunar-float",
+      "t0": 8.0,
+      "t1": 8.5,
+      "rec": 0.35,
+      "name": "Lunar Drift"
+    },
+    {
+      "id": "w-neon",
+      "clip": "world-neon-tunnel",
+      "t0": 8.5,
+      "t1": 9.0,
+      "rec": 0.3,
+      "name": "Neon Pass"
+    },
+    {
+      "id": "w-glacier",
+      "clip": "world-glacier-tunnel",
+      "t0": 9.0,
+      "t1": 9.5,
+      "rec": 0.4,
+      "name": "Glacier Rift"
+    },
+    {
+      "id": "ads",
+      "clip": "ads-powder",
+      "t0": 9.5,
+      "t1": 11.5,
+      "rec": 0.3,
+      "freeze": [
+        9.5,
+        10.0
+      ]
+    },
+    {
+      "id": "full",
+      "clip": "finish-powder",
+      "t0": 11.5,
+      "t1": 12.75,
+      "rec": 0.2
+    },
+    {
+      "id": "full-res",
+      "clip": "finish-powder",
+      "t0": 12.75,
+      "t1": 14.0,
+      "rec": 3.25
+    },
+    {
+      "id": "code",
+      "clip": "lunar-float",
+      "t0": 14.0,
+      "t1": 15.3,
+      "rec": 0.0,
+      "speed": 0.35
+    },
+    {
+      "id": "float",
+      "clip": "lunar-float",
+      "t0": 15.3,
+      "t1": 17.0,
+      "rec": 1.4
+    },
+    {
+      "id": "end",
+      "clip": "endcard-aurora",
+      "t0": 17.0,
+      "t1": 20.0,
+      "rec": 0.0
+    }
+  ],
+  "hits": {
+    "logo": 0.5,
+    "adIn": 9.5,
+    "adSmash": 10.0,
+    "medal": 12.75,
+    "typeStart": 14.5,
+    "typeEnd": 14.95,
+    "end": 17.0
+  },
+  "cuts": [
+    2.5,
+    4.0,
+    6.0,
+    7.5,
+    8.0,
+    8.5,
+    9.0,
+    11.5,
+    12.75,
+    14.0,
+    15.3
+  ]
+}

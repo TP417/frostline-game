@@ -1,0 +1,544 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Frostline promo compositor</title>
+<!--
+  1080×1920 compositor for the promo. render.mjs injects window.TIMELINE (timeline.json),
+  window.FRAMES (frames dir) and window.COUNTS (frames per clip), then calls
+  await renderAt(t) once per video frame and screenshots the page. Everything is a pure
+  function of t: no CSS animations, no timers.
+-->
+<style>
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 700; src: url(fonts/barlow-condensed-latin-700-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 800; src: url(fonts/barlow-condensed-latin-800-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 900; src: url(fonts/barlow-condensed-latin-900-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 800; src: url(fonts/barlow-condensed-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; src: url(fonts/barlow-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 700; src: url(fonts/barlow-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Martian Mono'; font-weight: 400; src: url(fonts/martian-mono-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Martian Mono'; font-weight: 500; src: url(fonts/martian-mono-latin-500-normal.woff2) format('woff2'); }
+
+:root {
+  --ink: #0a0f1e; --ink-2: #141c33; --ice: #eef6ff; --frost: #9fc4e8;
+  --flare: #ff6a3d; --volt: #39e6ff; --gold: #ffcf3a;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', Arial, sans-serif;
+  --mono: 'Martian Mono', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+#bg { position: absolute; inset: 0; width: 1080px; height: 1920px; object-fit: cover; transform-origin: 50% 55%; }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+#shade { background: linear-gradient(180deg, rgba(10,15,30,0) 52%, rgba(10,15,30,.5) 72%, rgba(10,15,30,.62) 100%); }
+#tint { background: var(--ink); }
+#flash { background: #fff; }
+#speed {
+  background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255,255,255,.0) 0deg 3.2deg, rgba(255,255,255,.55) 3.4deg 3.6deg, rgba(255,255,255,0) 3.8deg 7deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 52%, transparent 0 26%, #000 62%);
+  mask-image: radial-gradient(circle at 50% 52%, transparent 0 26%, #000 62%);
+  mix-blend-mode: screen;
+}
+
+/* big kinetic words */
+.word {
+  position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap;
+  font-family: var(--display); font-style: italic; font-weight: 900; color: #fff;
+  letter-spacing: -0.01em; line-height: .86;
+  text-shadow: 0 10px 0 var(--ink), 0 0 40px rgba(10,15,30,.45);
+}
+.word span { display: inline-block; transform-origin: 50% 80%; }
+.word .acc { color: var(--flare); }
+.word .acc2 { color: var(--volt); }
+.word .acc3 { color: var(--gold); }
+.pill {
+  position: absolute; left: 50%; white-space: nowrap; transform-origin: 50% 50%;
+  font-family: var(--body); font-weight: 700; font-size: 40px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ice); background: var(--ink); padding: 16px 30px 15px; border-radius: 999px;
+  box-shadow: 0 8px 0 rgba(10,15,30,.35);
+}
+.pill b { color: var(--volt); font-weight: 700; }
+.pill.hot { background: var(--flare); color: #fff; }
+.pill.hot b { color: var(--ink); }
+
+/* the ad gag */
+#ad {
+  position: absolute; left: 120px; top: 470px; width: 840px; height: 960px; border-radius: 40px;
+  background: #f4f5f8; color: #2a2f3d; overflow: hidden; font-family: Arial, Helvetica, sans-serif;
+  box-shadow: 0 40px 120px rgba(0,0,0,.55);
+}
+.ad-in { position: absolute; inset: 0; }
+.ad-top { display: flex; justify-content: space-between; align-items: center; padding: 26px 30px; }
+.ad-badge { background: #ffd400; color: #222; font-weight: 700; font-size: 30px; padding: 6px 16px; border-radius: 8px; }
+.ad-spon { font-size: 28px; color: #8a90a0; margin-left: 16px; }
+.ad-x { width: 64px; height: 64px; border-radius: 50%; border: 4px solid #c9cdd6; color: #c9cdd6; font-size: 26px; font-weight: 700; display: grid; place-items: center; }
+.ad-hero {
+  margin: 0 30px; height: 470px; border-radius: 26px; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #ff4fb8, #ffb300 55%, #34e0a1);
+}
+.ad-hero .burst {
+  position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px 0 0 -450px;
+  background: repeating-conic-gradient(rgba(255,255,255,.22) 0 10deg, rgba(255,255,255,0) 10deg 20deg);
+}
+.ad-hero .sale {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+  font-family: var(--display); font-weight: 800; font-style: normal; color: #fff; font-size: 132px; line-height: .9;
+  text-shadow: 0 8px 0 rgba(0,0,0,.25);
+}
+.ad-hero .sale small { display: block; font-size: 54px; letter-spacing: .08em; }
+.ad-copy { padding: 34px 40px 0; font-size: 40px; font-weight: 700; line-height: 1.2; text-align: center; }
+.ad-btn {
+  margin: 34px 60px 0; height: 120px; border-radius: 22px; background: #2f6bff; color: #fff;
+  font-size: 46px; font-weight: 700; display: grid; place-items: center;
+}
+.ad-skip { text-align: center; color: #9aa0ad; font-size: 30px; margin-top: 22px; }
+.shard { position: absolute; left: 120px; top: 470px; width: 840px; height: 960px; }
+
+.stamp {
+  position: absolute; left: 50%; font-family: var(--display); font-style: italic; font-weight: 900;
+  font-size: 170px; line-height: 1; color: var(--flare); padding: 4px 40px 10px; border: 12px solid var(--flare);
+  border-radius: 22px; background: rgba(10,15,30,.82); transform-origin: 50% 50%; white-space: nowrap;
+}
+
+/* code card */
+#code {
+  position: absolute; left: 70px; top: 610px; width: 940px; border-radius: 30px; overflow: hidden;
+  background: #0d1428; border: 2px solid rgba(159,196,232,.25); box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 10px rgba(57,230,255,.06);
+  transform-origin: 50% 50%;
+}
+.code-bar { display: flex; align-items: center; gap: 14px; padding: 22px 28px; background: #141c33; border-bottom: 2px solid rgba(159,196,232,.14); }
+.code-bar i { width: 22px; height: 22px; border-radius: 50%; display: block; }
+.code-bar span { margin-left: 18px; font-family: var(--mono); font-size: 28px; color: var(--frost); }
+.code-body { padding: 26px 0 30px; font-family: var(--mono); font-size: 36px; line-height: 1.62; color: #d8e6f7; }
+.ln { display: flex; padding: 0 34px; white-space: pre; }
+.ln .n { width: 92px; color: #4b5a7a; flex: none; }
+.ln.hl { background: rgba(57,230,255,.12); box-shadow: inset 6px 0 0 var(--volt); }
+.k { color: #8ab4ff; } .s { color: #ffcf6e; } .num { color: #ff8f6b; } .c { color: #5f7397; }
+.caret { display: inline-block; width: 4px; height: 44px; background: var(--volt); vertical-align: -8px; margin-left: 2px; }
+.chip {
+  position: absolute; font-family: var(--mono); font-size: 34px; color: var(--ice); white-space: nowrap;
+  background: rgba(13,20,40,.9); border: 2px solid var(--volt); border-radius: 18px; padding: 14px 24px;
+}
+.chip .num { color: #ff8f6b; }
+
+/* end card */
+.end-row { position: absolute; left: 80px; right: 60px; display: flex; align-items: center; gap: 34px; }
+.end-row .ico {
+  width: 116px; height: 116px; border-radius: 30px; flex: none; display: grid; place-items: center;
+  background: var(--ink-2); border: 3px solid rgba(238,246,255,.14);
+}
+.end-row .ico svg { width: 64px; height: 64px; }
+.end-row .txt { white-space: nowrap; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 92px; line-height: .9; color: #fff; text-shadow: 0 7px 0 rgba(0,0,0,.35); }
+.end-row .txt small { display: block; white-space: nowrap; font-family: var(--body); font-style: normal; font-weight: 500; font-size: 34px; line-height: 1.3; color: var(--frost); text-shadow: none; margin-top: 8px; letter-spacing: .01em; }
+.url { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--mono); font-weight: 500; color: var(--ice); white-space: nowrap; }
+.url.sm { color: var(--frost); }
+.mt-chip { position: absolute; left: 50%; font-family: var(--display); font-style: italic; font-weight: 800; font-size: 76px; color: #fff; white-space: nowrap;
+  background: var(--flare); padding: 6px 34px 12px; border-radius: 20px; box-shadow: 0 10px 0 var(--ink); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg" alt="">
+  <div id="speed" class="layer"></div>
+  <div id="shade" class="layer"></div>
+  <div id="tint" class="layer"></div>
+
+  <!-- hook -->
+  <div id="logo" class="word" style="font-size:250px;top:1190px"></div>
+  <div id="logo-sub" class="pill" style="top:1430px">The downhill snowboard game</div>
+
+  <!-- features -->
+  <div id="w-carve" class="word" style="font-size:270px;top:1240px"></div>
+  <div id="s-carve" class="pill" style="top:1500px"><b>Drag</b> to carve</div>
+  <div id="w-send" class="word" style="font-size:270px;top:1240px"></div>
+  <div id="s-send" class="pill" style="top:1500px">Flips · spins · grabs</div>
+  <div id="w-boost" class="word" style="font-size:270px;top:1240px"></div>
+  <div id="s-boost" class="pill" style="top:1500px"><b>Hold</b> for warp speed</div>
+
+  <!-- worlds montage -->
+  <div id="w-worlds" class="word" style="font-size:200px;top:1250px"></div>
+  <div id="mt-chip" class="mt-chip" style="top:1470px"></div>
+
+  <!-- no ads -->
+  <div id="ad"><div class="ad-in" id="ad-in"></div></div>
+  <div id="shards" class="layer"></div>
+  <div id="w-noads" class="word" style="font-size:300px;top:640px"></div>
+  <div id="st-ever" class="stamp" style="top:950px">EVER.</div>
+  <div id="s-noads" class="pill" style="top:1210px">No pop-ups · no energy · no purchases</div>
+
+  <!-- full runs -->
+  <div id="w-full" class="word" style="font-size:250px;top:1240px"></div>
+  <div id="s-full" class="pill" style="top:1480px">Top to bottom · <b>zero interruptions</b></div>
+
+  <!-- open source -->
+  <div id="w-os" class="word" style="font-size:210px;top:290px"></div>
+  <div id="code">
+    <div class="code-bar"><i style="background:#ff6a3d"></i><i style="background:#ffcf3a"></i><i style="background:#39e6ff"></i><span>src/mountains.js</span></div>
+    <div class="code-body" id="code-body"></div>
+  </div>
+  <div id="s-os" class="pill hot" style="top:1330px">Free &amp; open source · <b>remix it</b></div>
+  <div id="w-yours" class="word" style="font-size:176px;top:1270px"></div>
+  <div id="chip-grav" class="chip" style="left:60px;top:250px">gravity: <span class="num">0.5</span></div>
+
+  <!-- end card -->
+  <div id="end-logo" class="word" style="font-size:250px;top:300px"></div>
+  <div id="end-tag" class="pill" style="top:555px">Free · phone or desktop</div>
+  <div id="row1" class="end-row" style="top:760px">
+    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+    <div class="txt">No ads<small>Not one. Not ever.</small></div>
+  </div>
+  <div id="row2" class="end-row" style="top:960px">
+    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#39e6ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L10 9l4 5 3-4 4 8"/><path d="M15 4h5v4"/></svg></div>
+    <div class="txt">Full, uninterrupted runs<small>Every mountain, top to bottom.</small></div>
+  </div>
+  <div id="row3" class="end-row" style="top:1160px">
+    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf3a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg></div>
+    <div class="txt">Open source<small>Customize anything. Make it yours.</small></div>
+  </div>
+  <div id="cta" class="pill hot" style="top:1420px;font-size:46px">Play free in your browser</div>
+  <div id="url1" class="url" style="top:1565px;font-size:42px">tp417.github.io/frostline-game</div>
+  <div id="url2" class="url sm" style="top:1645px;font-size:32px">source: github.com/TP417/frostline-game</div>
+
+  <div id="flash" class="layer"></div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = (k) => 1 - Math.pow(1 - k, 3);
+const eIn = (k) => k * k * k;
+const eInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const eBack = (k, s = 1.9) => 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2);
+const fmt = (n) => n.toFixed(3);
+
+function splitWord(el, html) {
+  // html: plain text, with [x] marking an accent class run e.g. "SEND [IT]"
+  el.innerHTML = '';
+  let cls = '';
+  for (const ch of html) {
+    if (ch === '[') { cls = 'acc'; continue; }
+    if (ch === '{') { cls = 'acc2'; continue; }
+    if (ch === '<') { cls = 'acc3'; continue; }
+    if (ch === ']' || ch === '}' || ch === '>') { cls = ''; continue; }
+    const s = document.createElement('span');
+    s.textContent = ch === ' ' ? '\u00a0' : ch;
+    if (cls) s.className = cls;
+    el.appendChild(s);
+  }
+}
+
+// letters pop in (staggered), hold, then whip out
+function animWord(el, t, tin, tout, opt = {}) {
+  const spans = el.children;
+  const stagger = opt.stagger ?? 0.035;
+  const vis = t >= tin - 0.001 && t < tout;
+  el.style.display = vis ? 'block' : 'none';
+  if (!vis) return;
+  const out = prog(t, tout - (opt.outDur ?? 0.14), tout);
+  for (let i = 0; i < spans.length; i++) {
+    const k = prog(t, tin + i * stagger, tin + i * stagger + (opt.inDur ?? 0.22));
+    const sc = k <= 0 ? 0 : lerp(opt.from ?? 2.2, 1, eBack(k, 1.6));
+    const y = (1 - eOut(k)) * (opt.dy ?? -60);
+    const op = clamp(k * 4);
+    spans[i].style.transform = `translate(${fmt(out * (opt.outX ?? -900))}px, ${fmt(y)}px) scale(${fmt(sc)}) skewX(${fmt(-out * 20)}deg)`;
+    spans[i].style.opacity = fmt(op * (1 - out));
+  }
+  if (opt.wobble) el.style.transform = `rotate(${fmt(Math.sin((t - tin) * 9) * 0.6)}deg)`;
+}
+
+function animPill(el, t, tin, tout, opt = {}) {
+  const vis = t >= tin && t < tout;
+  el.style.display = vis ? 'block' : 'none';
+  if (!vis) return;
+  const k = eBack(prog(t, tin, tin + 0.2), 2.2);
+  const out = eIn(prog(t, tout - 0.12, tout));
+  el.style.transform = `translateX(-50%) translateX(${fmt(out * -900)}px) scale(${fmt(lerp(0.4, 1, k) * (opt.scale ?? 1))}) rotate(${fmt(opt.rot ?? 0)}deg)`;
+  el.style.opacity = fmt(clamp(prog(t, tin, tin + 0.06)) * (1 - out));
+}
+
+// ---------- background frames ----------
+const imgCache = new Map();
+function segAt(t) {
+  const segs = TIMELINE.segments;
+  for (const s of segs) if (t >= s.t0 && t < s.t1) return s;
+  return segs[segs.length - 1];
+}
+function frameFor(seg, t) {
+  let lt = t - seg.t0;
+  if (seg.freeze && t >= seg.freeze[0] && t < seg.freeze[1]) lt = 0;
+  else if (seg.freeze && t >= seg.freeze[1]) lt = t - seg.freeze[1];
+  const rec = seg.rec + lt * (seg.speed ?? 1);
+  const n = COUNTS[seg.clip];
+  const i = clamp(Math.round(rec * TIMELINE.fps), 0, n - 1);
+  return `${FRAMES}/${seg.clip}/f${String(i).padStart(4, '0')}.jpg`;
+}
+async function setBg(src) {
+  const bg = $('bg');
+  if (bg.dataset.src === src) return;
+  bg.dataset.src = src;
+  bg.src = src;
+  await bg.decode();
+}
+
+function shake(t, t0, dur, amp) {
+  const k = prog(t, t0, t0 + dur);
+  if (k <= 0 || k >= 1) return [0, 0];
+  const a = amp * (1 - k);
+  return [Math.sin(t * 97) * a, Math.cos(t * 83) * a * 0.8];
+}
+
+// ---------- the ad, its shards ----------
+const AD_HTML = `
+  <div class="ad-top"><div><span class="ad-badge">AD</span><span class="ad-spon">Sponsored</span></div><div class="ad-x">30</div></div>
+  <div class="ad-hero"><div class="burst"></div><div class="sale"><div>MEGA<br>DEALS!!<small>LIMITED TIME</small></div></div></div>
+  <div class="ad-copy">Watch this ad to<br>continue your run</div>
+  <div class="ad-btn">&#9654;&nbsp; Watch ad (0:30)</div>
+  <div class="ad-skip">You can skip in 30 seconds</div>`;
+const SHARDS = [];
+function buildShards() {
+  $('ad-in').innerHTML = AD_HTML;
+  const W = 840, H = 960, cx = 470, cy = 430;
+  // perimeter points → triangle fan from the impact point, jittered
+  const per = [];
+  const N = 14;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + Math.sin(i * 7.3) * 0.18;
+    const r = 2000;
+    let x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    // clip to rect
+    const sx = x < 0 ? -cx / (x - cx) : x > W ? (W - cx) / (x - cx) : 1;
+    const sy = y < 0 ? -cy / (y - cy) : y > H ? (H - cy) / (y - cy) : 1;
+    const s = Math.min(sx, sy);
+    per.push([cx + (x - cx) * s, cy + (y - cy) * s, a]);
+  }
+  const host = $('shards');
+  for (let i = 0; i < N; i++) {
+    const p0 = per[i], p1 = per[(i + 1) % N];
+    // include rect corners between p0 and p1 so the fan covers the whole card
+    const corners = [[W, H], [0, H], [0, 0], [W, 0]].filter(([x, y]) => {
+      const a = Math.atan2(y - cy, x - cx);
+      const norm = (v) => ((v % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const a0 = norm(p0[2]), a1 = norm(p1[2]), ac = norm(a);
+      return a0 < a1 ? ac > a0 && ac < a1 : ac > a0 || ac < a1;
+    });
+    const pts = [[cx, cy], [p0[0], p0[1]], ...corners, [p1[0], p1[1]]];
+    const d = document.createElement('div');
+    d.className = 'shard';
+    d.innerHTML = `<div id="" style="position:absolute;inset:0;border-radius:40px;overflow:hidden;background:#f4f5f8;color:#2a2f3d;font-family:Arial,Helvetica,sans-serif">${AD_HTML}</div>`;
+    d.style.clipPath = `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+    const mid = (p0[2] + p1[2]) / 2;
+    SHARDS.push({ el: d, dir: [Math.cos(mid), Math.sin(mid)], spin: (i % 2 ? 1 : -1) * (180 + (i * 53) % 260), speed: 1500 + (i * 211) % 900 });
+    host.appendChild(d);
+  }
+}
+
+// ---------- code card ----------
+function codeHtml(t, H) {
+  const k = (s) => `<span class="k">${s}</span>`, s = (v) => `<span class="s">${v}</span>`, c = (v) => `<span class="c">${v}</span>`;
+  // typing: delete "1" then type "0.5"
+  const steps = ['1', '', '0', '0.', '0.5'];
+  const k0 = prog(t, H.typeStart, H.typeEnd);
+  const v = t < H.typeStart ? '1' : steps[Math.min(steps.length - 1, Math.floor(k0 * (steps.length - 1) + 1e-6) + (k0 >= 1 ? 0 : 0))];
+  const typing = t >= H.typeStart - 0.4 && t < H.typeEnd + 0.25;
+  const blink = Math.floor(t * 4) % 2 === 0 || (t >= H.typeStart && t < H.typeEnd);
+  const caret = typing && blink ? '<span class="caret"></span>' : '';
+  const done = t >= H.typeEnd + 0.08;
+  const fold = `<span class="c">  ⋯</span>`;
+  const lines = [
+    [169, `{`],
+    [170, `  ${k('id')}: ${s("'lunar'")},`],
+    [171, `  ${k('name')}: ${s("'Lunar Drift'")},`],
+    [null, fold],
+    [182, `  ${k('gravity')}: <span class="num">${v}</span>${caret},${done ? c('  // moon jumps!') : ''}`],
+    [183, `  ${k('treeDensity')}: <span class="num">0</span>,`],
+    [null, fold],
+    [199, `  ${k('sky')}: ${s("'space'")},`],
+  ];
+  return lines.map(([n, l], i) => `<div class="ln${i === 4 && t >= H.typeStart - 0.4 ? ' hl' : ''}"><span class="n">${n ?? ''}</span>${l}</div>`).join('');
+}
+
+// ---------- main ----------
+let built = false;
+function build() {
+  splitWord($('logo'), 'FROST{LINE}');
+  splitWord($('w-carve'), 'CARVE{.}');
+  splitWord($('w-send'), 'SEND [IT.]');
+  splitWord($('w-boost'), '<BOOST!>');
+  splitWord($('w-worlds'), '6 {MOUNTAINS}');
+  splitWord($('w-noads'), 'NO [ADS.]');
+  splitWord($('w-full'), 'FULL {RUNS.}');
+  splitWord($('w-os'), 'OPEN <SOURCE.>');
+  splitWord($('w-yours'), 'MAKE IT [YOURS.]');
+  splitWord($('end-logo'), 'FROST{LINE}');
+  buildShards();
+  // shrink end-card rows that would run past the right edge
+  for (const id of ['row1', 'row2', 'row3']) {
+    const row = $(id), txt = row.querySelector('.txt');
+    const max = 1080 - 60 - txt.getBoundingClientRect().left;
+    let fs = 92;
+    while (txt.scrollWidth > max && fs > 50) txt.style.fontSize = `${(fs -= 2)}px`;
+  }
+  built = true;
+}
+
+window.renderAt = async function renderAt(t) {
+  if (!built) build();
+  const H = TIMELINE.hits;
+  const seg = segAt(t);
+  await setBg(frameFor(seg, t));
+
+  // ----- background fx: punch-in on cuts, shake on hits -----
+  let scale = 1, bx = 0, by = 0, blur = 0, bright = 1, sat = 1;
+  for (const c of TIMELINE.cuts) {
+    const k = prog(t, c, c + 0.28);
+    if (t >= c && k < 1) { scale *= 1 + 0.09 * (1 - eOut(k)); blur = Math.max(blur, 10 * (1 - k * 3)); }
+  }
+  for (const [t0, d, a] of [[H.logo, 0.3, 26], [H.adSmash, 0.45, 40], [H.end, 0.3, 20], [H.medal, 0.2, 12]]) {
+    const [sx, sy] = shake(t, t0, d, a);
+    bx += sx; by += sy;
+  }
+  // ad: freeze + dim + desaturate until the smash
+  if (t >= H.adIn && t < H.adSmash) { bright = 0.55; sat = 0.25; blur = Math.max(blur, 3); }
+  // open source: soft backdrop behind the code card
+  if (seg.id === 'code') { blur = Math.max(blur, 14); bright = 0.45; scale *= 1.08; }
+  if (seg.id === 'end') { blur = Math.max(blur, 8); bright = 0.42; scale *= 1.06 + 0.03 * prog(t, H.end, 20); }
+  if (seg.id === 'boost') scale *= 1 + 0.05 * prog(t, seg.t0, seg.t1);
+  const bg = $('bg');
+  bg.style.transform = `translate(${fmt(bx)}px, ${fmt(by)}px) scale(${fmt(scale)})`;
+  bg.style.filter = `blur(${fmt(Math.max(0, blur))}px) brightness(${fmt(bright)}) saturate(${fmt(sat)})`;
+
+  // overlays
+  const textSegs = ['hook', 'carve', 'send', 'boost', 'w-ember', 'w-lunar', 'w-neon', 'w-glacier', 'ads', 'full', 'float'];
+  $('shade').style.opacity = textSegs.includes(seg.id) ? (seg.id === 'ads' ? 0.4 : 1) : 0;
+  $('tint').style.opacity = fmt(seg.id === 'end' ? 0.25 : 0);
+  // speed lines during BOOST
+  const sp = seg.id === 'boost' ? clamp(prog(t, 6.0, 6.25)) * (1 - prog(t, 7.35, 7.5)) : 0;
+  $('speed').style.opacity = fmt(sp * 0.55);
+  $('speed').style.transform = `rotate(${fmt(t * 40)}deg) scale(${fmt(1.4 + Math.sin(t * 31) * 0.05)})`;
+
+  // white flash on big hits
+  let fl = 0;
+  for (const [t0, a, d] of [[0, 0.35, 0.1], [H.logo, 0.55, 0.16], [H.adSmash, 0.85, 0.22], [H.end, 0.6, 0.25], [H.medal, 0.35, 0.15], [15.3, 0.45, 0.15]]) {
+    if (t >= t0 && t < t0 + d) fl = Math.max(fl, a * (1 - (t - t0) / d));
+  }
+  for (const c of TIMELINE.cuts) if (t >= c && t < c + 0.07) fl = Math.max(fl, 0.25);
+  $('flash').style.opacity = fmt(fl);
+
+  // ----- HOOK -----
+  animWord($('logo'), t, H.logo, 2.5, { from: 3.0, stagger: 0.022, inDur: 0.2, dy: -40 });
+  animPill($('logo-sub'), t, H.logo + 0.35, 2.5);
+
+  // ----- FEATURES -----
+  animWord($('w-carve'), t, 2.5, 4.0, { stagger: 0.04, outX: 900 });
+  animPill($('s-carve'), t, 2.75, 4.0, { rot: -2 });
+  animWord($('w-send'), t, 4.05, 6.0, { stagger: 0.05, from: 2.8 });
+  animPill($('s-send'), t, 4.35, 6.0, { rot: 2 });
+  animWord($('w-boost'), t, 6.0, 7.5, { stagger: 0.03, wobble: true, outX: 1100 });
+  animPill($('s-boost'), t, 6.25, 7.5, { rot: -2 });
+
+  // ----- WORLDS -----
+  animWord($('w-worlds'), t, 7.5, 9.5, { stagger: 0.03, from: 1.8 });
+  const mt = $('mt-chip');
+  if (seg.name && t < 9.5) {
+    mt.style.display = 'block';
+    mt.textContent = seg.name;
+    const k = eBack(prog(t, seg.t0, seg.t0 + 0.12), 2.4);
+    mt.style.transform = `translateX(-50%) scale(${fmt(lerp(0.3, 1, k))}) rotate(${fmt(seg.t0 * 37 % 2 ? -3 : 3)}deg)`;
+  } else mt.style.display = 'none';
+
+  // ----- NO ADS -----
+  const ad = $('ad');
+  const adK = prog(t, H.adIn, H.adIn + 0.2);
+  if (t >= H.adIn && t < H.adSmash) {
+    ad.style.display = 'block';
+    ad.style.transform = `translateY(${fmt((1 - eOut(adK)) * 400)}px) scale(${fmt(lerp(0.6, 1, eBack(adK, 1.4)))}) rotate(${fmt(Math.sin(t * 50) * 0.3 * prog(t, H.adSmash - 0.12, H.adSmash))}deg)`;
+    ad.style.opacity = fmt(clamp(adK * 3));
+    ad.querySelector('.ad-x').textContent = String(30 - Math.floor((t - H.adIn) * 2));
+  } else ad.style.display = 'none';
+  const sk = t - H.adSmash;
+  const shOn = sk >= 0 && sk < 0.9;
+  $('shards').style.display = shOn ? 'block' : 'none';
+  if (shOn) {
+    for (const s of SHARDS) {
+      const d = s.speed * sk;
+      const x = s.dir[0] * d, y = s.dir[1] * d + 2600 * sk * sk;
+      s.el.style.transform = `translate(${fmt(x)}px, ${fmt(y)}px) rotate(${fmt(s.spin * sk)}deg) scale(${fmt(1 - sk * 0.3)})`;
+      s.el.style.opacity = fmt(1 - prog(sk, 0.45, 0.9));
+    }
+  }
+  animWord($('w-noads'), t, H.adSmash + 0.04, 11.5, { from: 3.4, stagger: 0.03, inDur: 0.16 });
+  const st = $('st-ever');
+  const sv = t >= H.adSmash + 0.5 && t < 11.5;
+  st.style.display = sv ? 'block' : 'none';
+  if (sv) {
+    const k = prog(t, H.adSmash + 0.5, H.adSmash + 0.62);
+    const out = eIn(prog(t, 11.36, 11.5));
+    st.style.transform = `translateX(-50%) translateX(${fmt(out * 900)}px) rotate(-7deg) scale(${fmt(lerp(3, 1, eOut(k)))})`;
+    st.style.opacity = fmt(clamp(k * 3) * (1 - out));
+  }
+  animPill($('s-noads'), t, H.adSmash + 0.75, 11.5);
+
+  // ----- FULL RUNS -----
+  animWord($('w-full'), t, 11.5, 14.0, { stagger: 0.035 });
+  const wf = $('w-full'), sf = $('s-full');
+  // results screen: slide the headline under the panel
+  const rk = eInOut(prog(t, H.medal, H.medal + 0.25));
+  wf.style.top = `${fmt(lerp(1240, 1648, rk))}px`;
+  wf.style.fontSize = `${fmt(lerp(250, 165, rk))}px`;
+  animPill(sf, t, 11.8, H.medal + 0.02);
+
+  // ----- OPEN SOURCE -----
+  animWord($('w-os'), t, 14.0, 15.3, { stagger: 0.03, from: 2.4 });
+  const code = $('code');
+  if (t >= 14.0 && t < 15.3) {
+    code.style.display = 'block';
+    $('code-body').innerHTML = codeHtml(t, H);
+    const k = eBack(prog(t, 14.05, 14.3), 1.3);
+    const out = eIn(prog(t, 15.15, 15.3));
+    code.style.transform = `translateY(${fmt((1 - k) * 500 - out * 700)}px) scale(${fmt(lerp(0.7, 1, k) * (1 - out * 0.6))}) rotate(${fmt((1 - k) * 4)}deg)`;
+    code.style.opacity = fmt(clamp(prog(t, 14.05, 14.12)) * (1 - out));
+  } else code.style.display = 'none';
+  animPill($('s-os'), t, 14.35, 15.3, { rot: -2 });
+  animWord($('w-yours'), t, 15.3, 17.0, { stagger: 0.035, from: 2.6 });
+  const cg = $('chip-grav');
+  const cv = t >= 15.3 && t < 17.0;
+  cg.style.display = cv ? 'block' : 'none';
+  if (cv) {
+    const k = eBack(prog(t, 15.35, 15.55), 2);
+    const out = eIn(prog(t, 16.86, 17.0));
+    cg.style.transform = `translateX(${fmt(-out * 600)}px) scale(${fmt(lerp(0.3, 1, k))})`;
+    cg.style.opacity = fmt(clamp(k * 3) * (1 - out));
+  }
+
+  // ----- END CARD -----
+  animWord($('end-logo'), t, H.end, 21, { from: 3.2, stagger: 0.025 });
+  animPill($('end-tag'), t, H.end + 0.3, 21);
+  [['row1', 0.5], ['row2', 0.7], ['row3', 0.9]].forEach(([id, d]) => {
+    const el = $(id);
+    const k = prog(t, H.end + d, H.end + d + 0.22);
+    el.style.display = k > 0 ? 'flex' : 'none';
+    el.style.transform = `translateX(${fmt((1 - eOut(k)) * 700)}px)`;
+    el.style.opacity = fmt(clamp(k * 2));
+  });
+  animPill($('cta'), t, H.end + 1.2, 21);
+  // the CTA pulses with the beat after it lands
+  if (t > H.end + 1.45) {
+    const beat = ((t - H.end) % 0.5) / 0.5;
+    $('cta').style.transform += ` scale(${fmt(1 + 0.04 * Math.exp(-beat * 6))})`;
+  }
+  for (const [id, d] of [['url1', 1.35], ['url2', 1.5]]) {
+    const el = $(id);
+    const k = prog(t, H.end + d, H.end + d + 0.2);
+    el.style.display = k > 0 ? 'block' : 'none';
+    el.style.opacity = fmt(k);
+    el.style.transform = `translateY(${fmt((1 - eOut(k)) * 30)}px)`;
+  }
+  return seg.id;
+};
+</script>
+</body>
+</html>
